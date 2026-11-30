@@ -20,6 +20,6 @@ MemInfo mem_get();
 
 uint64_t disk_get();
 
-std::string net_get();
+bool net_get();
 
 #endif

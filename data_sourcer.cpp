@@ -2,6 +2,7 @@
 #include <sstream>
 #include <cstdint>
 #include <string>
+#include <filesystem>
 #include <sys/statvfs.h>
 #include "data_sourcer.h"
 
@@ -62,4 +63,20 @@ uint64_t disk_get() {
     uint64_t total_bytes = (uint64_t)stat.f_frsize * stat.f_blocks;
     uint64_t free_bytes = (uint64_t)stat.f_frsize * stat.f_bfree;
     return total_bytes - free_bytes; 
+}
+
+bool net_get() {
+    bool online = false;
+    for (auto& entry : std::filesystem::directory_iterator("/sys/class/net/")) { 
+	std::string name = entry.path().filename().string();
+	if (name == "lo") continue;
+	std::ifstream file("/sys/class/net/" + name + "/operstate");
+	std::string line;
+	std::getline(file, line);
+	if (line == "up") {
+	    online = true;
+	    break;
+	}
+    }
+    return online;
 }
