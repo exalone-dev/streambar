@@ -18,7 +18,7 @@ CpuTimes cpu_get();
 
 MemInfo mem_get();
 
-std::string disk_get();
+uint64_t disk_get();
 
 std::string net_get();
 

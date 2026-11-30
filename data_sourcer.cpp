@@ -2,6 +2,7 @@
 #include <sstream>
 #include <cstdint>
 #include <string>
+#include <sys/statvfs.h>
 #include "data_sourcer.h"
 
 CpuTimes cpu_get() {
@@ -52,4 +53,13 @@ MemInfo mem_get() {
     }
 
     return info;
+}
+
+uint64_t disk_get() {
+    struct statvfs stat;
+    statvfs("/", &stat);
+
+    uint64_t total_bytes = (uint64_t)stat.f_frsize * stat.f_blocks;
+    uint64_t free_bytes = (uint64_t)stat.f_frsize * stat.f_bfree;
+    return total_bytes - free_bytes; 
 }
