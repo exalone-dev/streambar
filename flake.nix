@@ -10,9 +10,13 @@
 	in {
 	    devShells.${system}.default = pkgs.mkShell {
 		nativeBuildInputs = with pkgs; [
-		    cmake
+		    meson
 		    ninja
 		    gdb
+		    pkg-config
+		    wayland
+		    cairo
+		    pango
 		];
 	    };
 	};
