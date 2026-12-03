@@ -1,9 +1,19 @@
 #include <iostream>
 #include <wayland-client.h>
+#include <cstring>
 #include "data_sourcer.h"
+#include "wlr-layer-shell-unstable-v1-protocol.h"
 
-void global(void *data, struct wl_registry*, uint32_t name, const char *interface, uint32_t version) {
-    std::cout << interface;
+zwlr_layer_shell_v1* layer_shell_ptr;
+wl_compositor* compositor_ptr;
+
+void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
+    if (strcmp(interface, "wl_compositor") == 0) {
+	compositor_ptr = (wl_compositor*)wl_registry_bind(registry, name, &wl_compositor_interface, version);
+    }
+    if (strcmp(interface, "zwlr_layer_shell_v1") == 0) {
+	layer_shell_ptr = (zwlr_layer_shell_v1*)wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, version);
+    }
 }
 
 void global_remove(void *data, struct wl_registry*, uint32_t name) {

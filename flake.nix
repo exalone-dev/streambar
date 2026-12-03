@@ -17,6 +17,8 @@
 		    wayland
 		    cairo
 		    pango
+		    wayland-scanner
+		    wayland-protocols
 		];
 	    };
 	};

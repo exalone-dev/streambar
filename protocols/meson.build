@@ -1,0 +1,24 @@
+wl_scanner = find_program('wayland-scanner')
+wl_protos_dep = dependency('wayland-protocols')
+wl_protocol_dir = wl_protos_dep.get_variable(pkgconfig: 'pkgdatadir')
+
+wl_scanner_code = generator(
+  wl_scanner,
+  output: '@BASENAME@-protocol.c',
+  arguments: ['private-code', '@INPUT@', '@OUTPUT@'])
+
+wl_scanner_header = generator(
+  wl_scanner,
+  output: '@BASENAME@-protocol.h',
+  arguments: ['client-header', '@INPUT@', '@OUTPUT@'])
+
+wl_xmls = [
+  wl_protocol_dir + '/stable/xdg-shell/xdg-shell.xml',
+  'wlr-layer-shell-unstable-v1.xml'
+]
+
+wayland_sources = [
+  wl_scanner_code.process(wl_xmls),
+  wl_scanner_header.process(wl_xmls),
+]
+
