@@ -14,11 +14,21 @@ wl_scanner_header = generator(
 
 wl_xmls = [
   wl_protocol_dir + '/stable/xdg-shell/xdg-shell.xml',
-  'wlr-layer-shell-unstable-v1.xml'
 ]
+
+raw_layer_shell_header = wl_scanner_header.process('wlr-layer-shell-unstable-v1.xml')
+
+header_patch = custom_target(
+  'patch_layer_shell_header',
+  input: raw_layer_shell_header,
+  output: 'wlr-layer-shell-unstable-v1-protocol.h',
+  command: ['python3', files('patch_header.py'), '@INPUT@', '@OUTPUT@'])
 
 wayland_sources = [
   wl_scanner_code.process(wl_xmls),
   wl_scanner_header.process(wl_xmls),
+
+  wl_scanner_code.process('wlr-layer-shell-unstable-v1.xml'),
+  header_patch,
 ]
 
