@@ -10,6 +10,7 @@ wl_shm *shm_ptr;
 uint32_t width;
 uint32_t height;
 bool is_running = true;
+const uint32_t BAR_HEIGHT = 30;
 
 void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
     if (strcmp(interface, "wl_compositor") == 0) {
@@ -63,6 +64,14 @@ int main() {
     layer_surface_listener.configure = layer_surface_configure;
     layer_surface_listener.closed = layer_surface_closed;
     zwlr_layer_surface_v1_add_listener(layer_surface, &layer_surface_listener, NULL);
+
+    zwlr_layer_surface_v1_set_anchor(layer_surface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
+    zwlr_layer_surface_v1_set_size(layer_surface, 0, BAR_HEIGHT);
+    zwlr_layer_surface_v1_set_exclusive_zone(layer_surface, BAR_HEIGHT);
+
+    wl_surface_commit(surface);
+
+    wl_display_roundtrip(display);
 
     return 0;
 }
