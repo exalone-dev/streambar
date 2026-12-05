@@ -7,6 +7,9 @@
 zwlr_layer_shell_v1 *layer_shell_ptr;
 wl_compositor *compositor_ptr;
 wl_shm *shm_ptr;
+uint32_t width;
+uint32_t height;
+bool is_running = true;
 
 void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
     if (strcmp(interface, "wl_compositor") == 0) {
@@ -22,6 +25,16 @@ void global(void *data, struct wl_registry *registry, uint32_t name, const char 
 
 void global_remove(void *data, struct wl_registry*, uint32_t name) {
      
+}
+
+void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *layer_surface, uint32_t serial, uint32_t width, uint32_t height) {
+    zwlr_layer_surface_v1_ack_configure(layer_surface, serial);
+    ::width = width;
+    ::height = height;
+}
+
+void layer_surface_closed(void *data, zwlr_layer_surface_v1 *layer_surface) {
+    is_running = false;
 }
 
 int main() {
@@ -40,6 +53,16 @@ int main() {
     
     if (!compositor_ptr) return 1;
     if (!layer_shell_ptr) return 1;
+    if (!shm_ptr) return 1;
+
+    auto surface = wl_compositor_create_surface(compositor_ptr);
+    
+    auto layer_surface = zwlr_layer_shell_v1_get_layer_surface(layer_shell_ptr, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "streambar");
+
+    zwlr_layer_surface_v1_listener layer_surface_listener;
+    layer_surface_listener.configure = layer_surface_configure;
+    layer_surface_listener.closed = layer_surface_closed;
+    zwlr_layer_surface_v1_add_listener(layer_surface, &layer_surface_listener, NULL);
 
     return 0;
 }
