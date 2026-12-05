@@ -73,5 +73,13 @@ int main() {
 
     wl_display_roundtrip(display);
 
+    while(wl_display_dispatch(display) != -1 && is_running) {
+
+    }
+
+    zwlr_layer_surface_v1_destroy(layer_surface);
+    wl_surface_destroy(surface);
+    wl_display_disconnect(display);
+
     return 0;
 }
