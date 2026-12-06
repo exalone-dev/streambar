@@ -1,14 +1,21 @@
 #include <iostream>
+#include <string>
+#include <string_view>
+#include <random>
+#include <sys/mman.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <cerrno>
 #include <wayland-client.h>
 #include <cstring>
 #include "data_sourcer.h"
 #include "wlr-layer-shell-unstable-v1-protocol.h"
 
+
 zwlr_layer_shell_v1 *layer_shell_ptr;
 wl_compositor *compositor_ptr;
 wl_shm *shm_ptr;
-uint32_t width;
-uint32_t height;
+wl_surface *surface;
 bool is_running = true;
 const uint32_t BAR_HEIGHT = 30;
 
@@ -28,10 +35,102 @@ void global_remove(void *data, struct wl_registry*, uint32_t name) {
      
 }
 
+std::string randname() { 
+    constexpr std::string_view charset{"0123456789abcdefghijklmnopqrstuvwxyz"};
+    std::random_device rd{};
+    static std::mt19937 engine(rd());
+    std::uniform_int_distribution<std::size_t> dist(0, charset.size() - 1);
+    std::string name {"/streambar_shm-"};
+
+    for (int i = 0; i < 8; i++) {
+	name += charset[dist(engine)];
+    }
+
+    return name;
+}
+
+int create_shm() {
+    int retries = 100;
+    do {
+	std::string file_name = randname();
+	--retries;
+	int fd = shm_open(file_name.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600);
+	if (fd >= 0) {
+	    shm_unlink(file_name.c_str());
+	    return fd;
+	}
+    } while (retries > 0 && errno == EEXIST);
+    return -1;
+}	
+
+int allocate_shm(size_t size) {
+    int fd = create_shm();
+    if (fd < 0) return -1;
+
+    int ret;
+    do {
+	ret = ftruncate(fd, size);
+    } while (ret < 0 && errno == EINTR);
+    if (ret < 0) {
+	close(fd);
+	return -1;
+    }
+    return fd;
+}
+
+void wl_buffer_release(void *data, struct wl_buffer *wl_buffer) {
+    wl_buffer_destroy(wl_buffer);
+}
+
+const struct wl_buffer_listener wl_buffer_listener = {
+    .release = wl_buffer_release,
+};
+
+struct wl_buffer *draw_frame(int width, int height) {
+    int stride { width * 4 };
+    int size { stride * height };
+    
+    int fd = allocate_shm(size);
+    if (fd == -1) return NULL;
+
+    void *data_raw = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+
+    if (data_raw == MAP_FAILED) {
+	close(fd);
+	return NULL;
+    }
+
+    auto data = static_cast<uint32_t*>(data_raw);
+
+    auto pool = wl_shm_create_pool(shm_ptr, fd, size);
+    auto buffer = wl_shm_pool_create_buffer(pool, 0, 
+	    width, height, stride, WL_SHM_FORMAT_XRGB8888);
+    wl_shm_pool_destroy(pool);
+    close(fd);
+
+    for (int y = 0; y < height; ++y) {
+	for (int x = 0; x < width; ++x) {
+	    if ((x + y / 8 * 8) % 16 <  8) {
+		data[y * width + x] = 0xFF666666;
+	    } else {
+		data[y * width + x] = 0xFFEEEEEE;
+	    }
+	}
+    }
+
+    munmap(data_raw, size);
+    wl_buffer_add_listener(buffer, &wl_buffer_listener, NULL);
+    return buffer;
+}
+
 void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *layer_surface, uint32_t serial, uint32_t width, uint32_t height) {
     zwlr_layer_surface_v1_ack_configure(layer_surface, serial);
-    ::width = width;
-    ::height = height;
+    
+    auto buffer = draw_frame(width, height);
+    if (!buffer) return;
+    wl_surface_attach(surface, buffer, 0, 0);
+    wl_surface_damage_buffer(surface, 0, 0, width, height);
+    wl_surface_commit(surface);
 }
 
 void layer_surface_closed(void *data, zwlr_layer_surface_v1 *layer_surface) {
@@ -56,7 +155,7 @@ int main() {
     if (!layer_shell_ptr) return 1;
     if (!shm_ptr) return 1;
 
-    auto surface = wl_compositor_create_surface(compositor_ptr);
+    surface = wl_compositor_create_surface(compositor_ptr);
     
     auto layer_surface = zwlr_layer_shell_v1_get_layer_surface(layer_shell_ptr, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "streambar");
 
