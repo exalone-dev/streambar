@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <cerrno>
+#include <cairo.h>
 #include <wayland-client.h>
 #include <cstring>
 #include "data_sourcer.h"
@@ -87,7 +88,8 @@ const struct wl_buffer_listener wl_buffer_listener = {
 };
 
 struct wl_buffer *draw_frame(int width, int height) {
-    int stride { width * 4 };
+    int stride = cairo_format_stride_for_width(CAIRO_FORMAT_RGB24, width);
+    if (stride == -1) return NULL;
     int size { stride * height };
     
     int fd = allocate_shm(size);
@@ -100,19 +102,33 @@ struct wl_buffer *draw_frame(int width, int height) {
 	return NULL;
     }
 
-    auto data = static_cast<uint32_t*>(data_raw);
-
+    auto data = static_cast<unsigned char*>(data_raw);
+	
     auto pool = wl_shm_create_pool(shm_ptr, fd, size);
     auto buffer = wl_shm_pool_create_buffer(pool, 0, 
 	    width, height, stride, WL_SHM_FORMAT_XRGB8888);
     wl_shm_pool_destroy(pool);
     close(fd);
 
-    for (int y = 0; y < height; ++y) {
-	for (int x = 0; x < width; ++x) {
-		data[y * width + x] = 0xFF1A1B26;
-	}
+    auto cairo_surface = cairo_image_surface_create_for_data(data, CAIRO_FORMAT_RGB24, width, height, stride);
+    auto status_surface = cairo_surface_status(cairo_surface);
+    if (status_surface != CAIRO_STATUS_SUCCESS) {
+	// handle logic later
+	return NULL;
     }
+    auto cairo = cairo_create(cairo_surface);
+    auto status_cairo = cairo_status(cairo);
+    if (status_cairo != CAIRO_STATUS_SUCCESS) {
+	// handle logic later
+	return NULL;
+    }
+
+    cairo_set_source_rgb(cairo, 0.102, 0.106, 0.149);
+    cairo_paint(cairo);
+
+    cairo_surface_flush(cairo_surface);
+    cairo_destroy(cairo);
+    cairo_surface_destroy(cairo_surface);
 
     munmap(data_raw, size);
     wl_buffer_add_listener(buffer, &wl_buffer_listener, NULL);
