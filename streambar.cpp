@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <cerrno>
 #include <cairo.h>
+#include <pango/pangocairo.h>
 #include <wayland-client.h>
 #include <cstring>
 #include "data_sourcer.h"
@@ -110,6 +111,7 @@ struct wl_buffer *draw_frame(int width, int height) {
     wl_shm_pool_destroy(pool);
     close(fd);
 
+    // start of cairo logic
     auto cairo_surface = cairo_image_surface_create_for_data(data, CAIRO_FORMAT_RGB24, width, height, stride);
     auto status_surface = cairo_surface_status(cairo_surface);
     if (status_surface != CAIRO_STATUS_SUCCESS) {
@@ -126,6 +128,19 @@ struct wl_buffer *draw_frame(int width, int height) {
     cairo_set_source_rgb(cairo, 0.102, 0.106, 0.149);
     cairo_paint(cairo);
 
+    auto layout = pango_cairo_create_layout(cairo);
+    auto font_description = pango_font_description_from_string("JetBrainsMono Nerd Font Light 16px");
+    pango_layout_set_font_description(layout, font_description);
+    pango_layout_set_text(layout, "Hello streambar", -1);
+    pango_font_description_free(font_description);
+
+    cairo_move_to(cairo, 10, 0);
+
+    cairo_set_source_rgb(cairo, 0.753, 0.792, 0.961);
+
+    pango_cairo_show_layout(cairo, layout);
+
+    g_object_unref(layout);
     cairo_surface_flush(cairo_surface);
     cairo_destroy(cairo);
     cairo_surface_destroy(cairo_surface);
