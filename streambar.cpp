@@ -19,7 +19,8 @@ wl_compositor *compositor_ptr;
 wl_shm *shm_ptr;
 wl_surface *surface;
 bool is_running = true;
-const uint32_t BAR_HEIGHT = 30;
+constexpr uint32_t BAR_HEIGHT = 30;
+constexpr int PADDING = 10;
 
 void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
     if (strcmp(interface, "wl_compositor") == 0) {
@@ -140,10 +141,14 @@ struct wl_buffer *draw_frame(int width, int height) {
 
     pango_layout_get_pixel_size(layout, &layout_width, &layout_height);
 
-    cairo_move_to(cairo, 10, (height - layout_height) / 2);
-
     cairo_set_source_rgb(cairo, 0.753, 0.792, 0.961);
+    cairo_move_to(cairo, PADDING, (height - layout_height) / 2);
+    pango_cairo_show_layout(cairo, layout);
 
+    pango_layout_set_text(layout, "Hello streambar", -1);
+    pango_layout_get_pixel_size(layout, &layout_width, &layout_height);
+
+    cairo_move_to(cairo, width - layout_width - PADDING, (height - layout_height) / 2);
     pango_cairo_show_layout(cairo, layout);
 
     g_object_unref(layout);
