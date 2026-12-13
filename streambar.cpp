@@ -11,6 +11,7 @@
 #include <wayland-client.h>
 #include <cstring>
 #include "data_sourcer.h"
+#include "formatter.h"
 #include "wlr-layer-shell-unstable-v1-protocol.h"
 
 
@@ -166,8 +167,9 @@ struct wl_buffer *draw_frame(int width, int height) {
 
     cairo_set_source_rgb(cairo, 0.753, 0.792, 0.961);
 
+    std::string data_reads{net_format(net_get()) + " | Mem: " + mem_format(mem_get()) + " | Disk: " + disk_format(disk_get())};
     draw_text(cairo, layout, "Hello streambar", Alignment::Left, width, height);
-    draw_text(cairo, layout, "Hello streambar", Alignment::Right, width, height);
+    draw_text(cairo, layout, data_reads, Alignment::Right, width, height);
     draw_text(cairo, layout, "Hello streambar", Alignment::Center, width, height);
 
     g_object_unref(layout);
