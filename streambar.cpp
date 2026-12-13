@@ -22,6 +22,12 @@ bool is_running = true;
 constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
 
+enum class Alignment {
+    Left,
+    Right,
+    Center,
+};
+
 void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
     if (strcmp(interface, "wl_compositor") == 0) {
 	compositor_ptr = (wl_compositor*)wl_registry_bind(registry, name, &wl_compositor_interface, version);
@@ -89,6 +95,30 @@ const struct wl_buffer_listener wl_buffer_listener = {
     .release = wl_buffer_release,
 };
 
+void draw_text(cairo_t *cairo, PangoLayout *layout, const std::string& text, Alignment align, int width, int height) {
+    int layout_height{};
+    int layout_width{};
+
+    pango_layout_set_text(layout, text.c_str(), -1);
+
+    pango_layout_get_pixel_size(layout, &layout_width, &layout_height);
+
+    int x{};
+    switch (align) {
+	case Alignment::Left: 
+	    x = PADDING;
+	    break;
+	case Alignment::Right:
+	    x = width - layout_width - PADDING;
+	    break;
+	case Alignment::Center:
+	    x = (width - layout_width) / 2;
+	    break;
+    }
+    cairo_move_to(cairo, x, (height - layout_height) / 2);
+    pango_cairo_show_layout(cairo, layout);
+}
+
 struct wl_buffer *draw_frame(int width, int height) {
     int stride = cairo_format_stride_for_width(CAIRO_FORMAT_RGB24, width);
     if (stride == -1) return NULL;
@@ -132,24 +162,13 @@ struct wl_buffer *draw_frame(int width, int height) {
     auto layout = pango_cairo_create_layout(cairo);
     auto font_description = pango_font_description_from_string("JetBrainsMono Nerd Font Light 16px");
     pango_layout_set_font_description(layout, font_description);
-
-    int layout_height{};
-    int layout_width{};
-
-    pango_layout_set_text(layout, "Hello streambar", -1);
     pango_font_description_free(font_description);
 
-    pango_layout_get_pixel_size(layout, &layout_width, &layout_height);
-
     cairo_set_source_rgb(cairo, 0.753, 0.792, 0.961);
-    cairo_move_to(cairo, PADDING, (height - layout_height) / 2);
-    pango_cairo_show_layout(cairo, layout);
 
-    pango_layout_set_text(layout, "Hello streambar", -1);
-    pango_layout_get_pixel_size(layout, &layout_width, &layout_height);
-
-    cairo_move_to(cairo, width - layout_width - PADDING, (height - layout_height) / 2);
-    pango_cairo_show_layout(cairo, layout);
+    draw_text(cairo, layout, "Hello streambar", Alignment::Left, width, height);
+    draw_text(cairo, layout, "Hello streambar", Alignment::Right, width, height);
+    draw_text(cairo, layout, "Hello streambar", Alignment::Center, width, height);
 
     g_object_unref(layout);
     cairo_surface_flush(cairo_surface);
