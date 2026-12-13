@@ -131,10 +131,16 @@ struct wl_buffer *draw_frame(int width, int height) {
     auto layout = pango_cairo_create_layout(cairo);
     auto font_description = pango_font_description_from_string("JetBrainsMono Nerd Font Light 16px");
     pango_layout_set_font_description(layout, font_description);
+
+    int layout_height{};
+    int layout_width{};
+
     pango_layout_set_text(layout, "Hello streambar", -1);
     pango_font_description_free(font_description);
 
-    cairo_move_to(cairo, 10, 0);
+    pango_layout_get_pixel_size(layout, &layout_width, &layout_height);
+
+    cairo_move_to(cairo, 10, (height - layout_height) / 2);
 
     cairo_set_source_rgb(cairo, 0.753, 0.792, 0.961);
 
