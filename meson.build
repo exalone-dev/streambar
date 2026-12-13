@@ -6,5 +6,5 @@ pangocairo = dependency('pangocairo')
 subdir('protocols')
 
 executable('streambar', 
-  ['streambar.cpp', 'data_sourcer.cpp'] + wayland_sources,
+  ['streambar.cpp', 'data_sourcer.cpp', 'formatter.cpp'] + wayland_sources,
   dependencies: [wayland_client, cairo, pangocairo])
