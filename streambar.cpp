@@ -20,9 +20,12 @@ zwlr_layer_shell_v1 *layer_shell_ptr;
 wl_compositor *compositor_ptr;
 wl_shm *shm_ptr;
 wl_surface *surface;
+int width;
+int height;
 bool is_running = true;
 constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
+
 
 enum class Alignment {
     Left,
@@ -183,14 +186,22 @@ struct wl_buffer *draw_frame(int width, int height) {
     return buffer;
 }
 
-void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *layer_surface, uint32_t serial, uint32_t width, uint32_t height) {
-    zwlr_layer_surface_v1_ack_configure(layer_surface, serial);
-    
+void present_frame() {
+    if (width == 0 || height == 0) return;
+
     auto buffer = draw_frame(width, height);
     if (!buffer) return;
     wl_surface_attach(surface, buffer, 0, 0);
     wl_surface_damage_buffer(surface, 0, 0, width, height);
     wl_surface_commit(surface);
+}
+
+void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *layer_surface, uint32_t serial, uint32_t width, uint32_t height) {
+    ::width = static_cast<int>(width);
+    ::height = static_cast<int>(height);
+    zwlr_layer_surface_v1_ack_configure(layer_surface, serial);
+    
+    present_frame();
 }
 
 void layer_surface_closed(void *data, zwlr_layer_surface_v1 *layer_surface) {
@@ -247,6 +258,7 @@ int main() {
 	    break;
 	} else if (ready == 0) { 
 	    wl_display_cancel_read(display);
+	    present_frame();
 	} else {
 	    if (wl_display_read_events(display) == -1) {
 		break;
