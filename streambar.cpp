@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <cerrno>
+#include <poll.h>
 #include <cairo.h>
 #include <pango/pangocairo.h>
 #include <wayland-client.h>
@@ -231,8 +232,27 @@ int main() {
 
     wl_display_roundtrip(display);
 
-    while(wl_display_dispatch(display) != -1 && is_running) {
+    auto wl_fd = wl_display_get_fd(display);
 
+    pollfd pfd{ .fd = wl_fd, .events = POLLIN, .revents = 0 };
+
+    while(is_running) {
+	while (wl_display_prepare_read(display) != 0) {
+	    wl_display_dispatch_pending(display);
+	}
+	wl_display_flush(display);
+	int ready = poll(&pfd, 1, 1000);
+	if (ready == -1) {
+	    wl_display_cancel_read(display);
+	    break;
+	} else if (ready == 0) { 
+	    wl_display_cancel_read(display);
+	} else {
+	    if (wl_display_read_events(display) == -1) {
+		break;
+	    }
+	}
+	wl_display_dispatch_pending(display);
     }
 
     zwlr_layer_surface_v1_destroy(layer_surface);
