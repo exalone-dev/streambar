@@ -22,6 +22,7 @@ wl_shm *shm_ptr;
 wl_surface *surface;
 int width;
 int height;
+CpuTimes prev_cpu;
 bool is_running = true;
 constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
@@ -171,10 +172,14 @@ struct wl_buffer *draw_frame(int width, int height) {
 
     cairo_set_source_rgb(cairo, 0.753, 0.792, 0.961);
 
-    std::string data_reads{net_format(net_get()) + " | Mem: " + mem_format(mem_get()) + " | Disk: " + disk_format(disk_get())};
+    CpuTimes current_cpu{cpu_get()};
+
+    std::string data_reads{net_format(net_get()) + " | CPU: " + cpu_format(prev_cpu, current_cpu) + " | Mem: " + mem_format(mem_get()) + " | Disk: " + disk_format(disk_get())};
     draw_text(cairo, layout, "Hello streambar", Alignment::Left, width, height);
     draw_text(cairo, layout, data_reads, Alignment::Right, width, height);
     draw_text(cairo, layout, "Hello streambar", Alignment::Center, width, height);
+
+    prev_cpu = current_cpu;
 
     g_object_unref(layout);
     cairo_surface_flush(cairo_surface);
@@ -238,6 +243,8 @@ int main() {
     zwlr_layer_surface_v1_set_anchor(layer_surface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
     zwlr_layer_surface_v1_set_size(layer_surface, 0, BAR_HEIGHT);
     zwlr_layer_surface_v1_set_exclusive_zone(layer_surface, BAR_HEIGHT);
+    
+    prev_cpu = cpu_get();
 
     wl_surface_commit(surface);
 
