@@ -7,4 +7,5 @@ subdir('protocols')
 
 executable('streambar', 
   ['streambar.cpp', 'data_sourcer.cpp', 'formatter.cpp'] + wayland_sources,
-  dependencies: [wayland_client, cairo, pangocairo])
+  dependencies: [wayland_client, cairo, pangocairo], 
+  install: true)

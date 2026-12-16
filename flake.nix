@@ -21,6 +21,24 @@
 		    wayland-protocols
 		];
 	    };
+	    packages.${system}.default = pkgs.stdenv.mkDerivation {
+		pname = "streambar";
+		version = "0.1.0";
+		src = self;
+		nativeBuildInputs = with pkgs; [
+		    meson
+		    ninja
+		    pkg-config
+		    wayland-scanner
+		    python3
+		];
+		buildInputs = with pkgs; [
+		    wayland
+		    cairo
+		    pango
+		    wayland-protocols
+		];
+	    };
 	};
 }
 		
