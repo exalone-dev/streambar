@@ -166,7 +166,7 @@ struct wl_buffer *draw_frame(int width, int height) {
     cairo_paint(cairo);
 
     auto layout = pango_cairo_create_layout(cairo);
-    auto font_description = pango_font_description_from_string("JetBrainsMono Nerd Font Light 16px");
+    auto font_description = pango_font_description_from_string("JetBrainsMono Nerd Font Bold 16px");
     pango_layout_set_font_description(layout, font_description);
     pango_font_description_free(font_description);
 
@@ -175,9 +175,7 @@ struct wl_buffer *draw_frame(int width, int height) {
     CpuTimes current_cpu{cpu_get()};
 
     std::string data_reads{net_format(net_get()) + " | CPU: " + cpu_format(prev_cpu, current_cpu) + " | Mem: " + mem_format(mem_get()) + " | Disk: " + disk_format(disk_get())};
-    draw_text(cairo, layout, "Hello streambar", Alignment::Left, width, height);
     draw_text(cairo, layout, data_reads, Alignment::Right, width, height);
-    draw_text(cairo, layout, "Hello streambar", Alignment::Center, width, height);
 
     prev_cpu = current_cpu;
 
