@@ -80,3 +80,14 @@ bool net_get() {
     }
     return online;
 }
+
+std::tm time_get() {
+    std::tm local{};
+    time_t now{time(nullptr)};
+
+    std::tm* result = localtime_r(&now, &local);
+    if (result == nullptr) {
+	// handle error logic
+    }
+    return local;
+}

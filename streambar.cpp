@@ -176,6 +176,7 @@ struct wl_buffer *draw_frame(int width, int height) {
 
     std::string data_reads{net_format(net_get()) + " | CPU: " + cpu_format(prev_cpu, current_cpu) + " | Mem: " + mem_format(mem_get()) + " | Disk: " + disk_format(disk_get())};
     draw_text(cairo, layout, data_reads, Alignment::Right, width, height);
+    draw_text(cairo, layout, clock_format(time_get()), Alignment::Center, width, height);
 
     prev_cpu = current_cpu;
 

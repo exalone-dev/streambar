@@ -13,4 +13,6 @@ std::string disk_format(uint64_t used_disk);
 
 std::string net_format(bool online);
 
+std::string clock_format(const std::tm& time);
+
 #endif

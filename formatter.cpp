@@ -1,4 +1,6 @@
 #include <format>
+#include <array>
+#include <ctime>
 #include "formatter.h"
 
 std::string cpu_format(CpuTimes prev, CpuTimes current) {
@@ -28,4 +30,15 @@ std::string disk_format(uint64_t used_disk) {
 
 std::string net_format(bool online) {
     return online ? "online" : "offline";
+}
+
+std::string clock_format(const std::tm& time) {
+    std::array<char, 64> buffer{};
+    
+    size_t length = std::strftime(buffer.data(), buffer.size(), "%-I:%M", &time);
+    if (length == 0) {
+	// handle error logic 
+    }
+
+    return {buffer.data(), length};
 }

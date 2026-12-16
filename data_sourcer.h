@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <string>
+#include <ctime>
 
 struct CpuTimes {
     uint64_t idle_time;
@@ -21,5 +22,7 @@ MemInfo mem_get();
 uint64_t disk_get();
 
 bool net_get();
+
+std::tm time_get();
 
 #endif
