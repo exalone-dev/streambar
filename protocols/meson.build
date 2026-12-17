@@ -1,5 +1,5 @@
 wl_scanner = find_program('wayland-scanner')
-wl_protos_dep = dependency('wayland-protocols')
+wl_protos_dep = dependency('wayland-protocols', version: '>=1.40')
 wl_protocol_dir = wl_protos_dep.get_variable(pkgconfig: 'pkgdatadir')
 
 wl_scanner_code = generator(
@@ -14,6 +14,7 @@ wl_scanner_header = generator(
 
 wl_xmls = [
   wl_protocol_dir + '/stable/xdg-shell/xdg-shell.xml',
+  wl_protocol_dir + '/staging/ext-workspace/ext-workspace-v1.xml',
 ]
 
 raw_layer_shell_header = wl_scanner_header.process('wlr-layer-shell-unstable-v1.xml')

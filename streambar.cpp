@@ -14,6 +14,7 @@
 #include "data_sourcer.h"
 #include "formatter.h"
 #include "wlr-layer-shell-unstable-v1-protocol.h"
+#include "ext-workspace-v1-protocol.h"
 
 
 zwlr_layer_shell_v1 *layer_shell_ptr;
