@@ -20,6 +20,7 @@
 zwlr_layer_shell_v1 *layer_shell_ptr;
 wl_compositor *compositor_ptr;
 wl_shm *shm_ptr;
+ext_workspace_manager_v1 *ws_manager_ptr;
 wl_surface *surface;
 int width;
 int height;
@@ -28,6 +29,25 @@ bool is_running = true;
 constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
 
+void ws_manager_workspace_group(void *data, struct ext_workspace_manager_v1*, struct ext_workspace_group_handle_v1*) {
+    std::cerr << "workspace group created" << std::endl;
+}
+void ws_manager_workspace(void *data, struct ext_workspace_manager_v1*, struct ext_workspace_handle_v1*) {
+    std::cerr << "workspace created" << std::endl;
+}
+void ws_manager_done(void *data, struct ext_workspace_manager_v1*) {
+    std::cerr << "done" << std::endl;
+}
+void ws_manager_finished(void *data, struct ext_workspace_manager_v1*) {
+    std::cerr << "finished" << std::endl;
+}
+
+const ext_workspace_manager_v1_listener ws_manager_listener = {
+    .workspace_group = ws_manager_workspace_group,
+    .workspace = ws_manager_workspace,
+    .done = ws_manager_done,
+    .finished = ws_manager_finished,
+};
 
 enum class Alignment {
     Left,
@@ -44,6 +64,10 @@ void global(void *data, struct wl_registry *registry, uint32_t name, const char 
     }
     if (strcmp(interface, "wl_shm") == 0) {
 	shm_ptr = (wl_shm*)wl_registry_bind(registry, name, &wl_shm_interface, version);
+    }
+    if (strcmp(interface, "ext_workspace_manager_v1") == 0) {
+	ws_manager_ptr = (ext_workspace_manager_v1*)wl_registry_bind(registry, name, &ext_workspace_manager_v1_interface, version);
+	ext_workspace_manager_v1_add_listener(ws_manager_ptr, &ws_manager_listener, NULL);
     }
 }
 
