@@ -11,6 +11,9 @@
 #include <pango/pangocairo.h>
 #include <wayland-client.h>
 #include <cstring>
+#include <utility>
+#include <vector>
+#include <memory>
 #include "data_sourcer.h"
 #include "formatter.h"
 #include "wlr-layer-shell-unstable-v1-protocol.h"
@@ -29,13 +32,56 @@ bool is_running = true;
 constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
 
+struct Workspace {
+    ext_workspace_handle_v1* ws_handle{nullptr};
+    std::string name{};
+    uint32_t state{};
+};
+
+std::vector<std::unique_ptr<Workspace>> workspaces;
+
+void ws_handle_name(void *data, ext_workspace_handle_v1*, const char *name) {
+    auto* ws{static_cast<Workspace*>(data)};
+    ws->name = name;
+}
+void ws_handle_state(void *data, ext_workspace_handle_v1*, uint32_t state) {
+    auto* ws{static_cast<Workspace*>(data)};
+    ws->state = state;
+}
+void ws_handle_removed(void *data, ext_workspace_handle_v1 *handle) {
+    ext_workspace_handle_v1_destroy(handle);
+    std::erase_if(workspaces, [data](const std::unique_ptr<Workspace>& entry) { return entry.get() == data; });
+}
+void ws_handle_id(void*, ext_workspace_handle_v1*, const char*) {
+}
+void ws_handle_coordinates(void*, ext_workspace_handle_v1*, wl_array*) {
+}
+void ws_handle_capabilities(void*, ext_workspace_handle_v1*, uint32_t) {
+}
+
+const ext_workspace_handle_v1_listener ws_handle_listener = {
+    .id = ws_handle_id,
+    .name = ws_handle_name,
+    .coordinates = ws_handle_coordinates,
+    .state = ws_handle_state,
+    .capabilities = ws_handle_capabilities,
+    .removed = ws_handle_removed,
+};
+
 void ws_manager_workspace_group(void *data, struct ext_workspace_manager_v1*, struct ext_workspace_group_handle_v1*) {
     std::cerr << "workspace group created" << std::endl;
 }
-void ws_manager_workspace(void *data, struct ext_workspace_manager_v1*, struct ext_workspace_handle_v1*) {
+void ws_manager_workspace(void *data, struct ext_workspace_manager_v1*, struct ext_workspace_handle_v1* handle) {
+    auto ws{std::make_unique<Workspace>()};
+    ws->ws_handle = handle;
+    ext_workspace_handle_v1_add_listener(handle, &ws_handle_listener, ws.get());
+    workspaces.push_back(std::move(ws));
     std::cerr << "workspace created" << std::endl;
 }
 void ws_manager_done(void *data, struct ext_workspace_manager_v1*) {
+    for (const auto& entry : workspaces) {
+	std::cerr << entry->name << " : " << entry->state << std::endl;
+    }
     std::cerr << "done" << std::endl;
 }
 void ws_manager_finished(void *data, struct ext_workspace_manager_v1*) {
@@ -72,7 +118,6 @@ void global(void *data, struct wl_registry *registry, uint32_t name, const char 
 }
 
 void global_remove(void *data, struct wl_registry*, uint32_t name) {
-     
 }
 
 std::string randname() { 
