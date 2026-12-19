@@ -32,6 +32,7 @@ bool needs_redraw{};
 bool is_running = true;
 constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
+constexpr int SPACING = 8;
 
 struct Workspace {
     ext_workspace_handle_v1* ws_handle{nullptr};
@@ -173,13 +174,24 @@ const struct wl_buffer_listener wl_buffer_listener = {
     .release = wl_buffer_release,
 };
 
-void draw_text(cairo_t *cairo, PangoLayout *layout, const std::string& text, Alignment align, int width, int height) {
+int draw_text_at(cairo_t *cairo, PangoLayout *layout, const std::string& text, int x, int height) {
     int layout_height{};
     int layout_width{};
 
     pango_layout_set_text(layout, text.c_str(), -1);
-
     pango_layout_get_pixel_size(layout, &layout_width, &layout_height);
+
+    cairo_move_to(cairo, x, (height - layout_height) / 2);
+    pango_cairo_show_layout(cairo, layout);
+    
+    return layout_width;
+}
+
+void draw_text(cairo_t *cairo, PangoLayout *layout, const std::string& text, Alignment align, int width, int height) {
+    int layout_width{};
+
+    pango_layout_set_text(layout, text.c_str(), -1);
+    pango_layout_get_pixel_size(layout, &layout_width, nullptr);
 
     int x{};
     switch (align) {
@@ -193,8 +205,8 @@ void draw_text(cairo_t *cairo, PangoLayout *layout, const std::string& text, Ali
 	    x = (width - layout_width) / 2;
 	    break;
     }
-    cairo_move_to(cairo, x, (height - layout_height) / 2);
-    pango_cairo_show_layout(cairo, layout);
+
+    draw_text_at(cairo, layout, text, x, height);
 }
 
 struct wl_buffer *draw_frame(int width, int height) {
@@ -250,6 +262,12 @@ struct wl_buffer *draw_frame(int width, int height) {
     draw_text(cairo, layout, data_reads, Alignment::Right, width, height);
     draw_text(cairo, layout, clock_format(time_get()), Alignment::Center, width, height);
 
+    int running_x{PADDING};
+    for (const auto& w : workspaces) {
+	int increment = draw_text_at(cairo, layout, w->name, running_x, height);
+	running_x += increment + SPACING;
+    }
+
     prev_cpu = current_cpu;
 
     g_object_unref(layout);
@@ -270,6 +288,8 @@ void present_frame() {
     wl_surface_attach(surface, buffer, 0, 0);
     wl_surface_damage_buffer(surface, 0, 0, width, height);
     wl_surface_commit(surface);
+
+    needs_redraw = false;
 }
 
 void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *layer_surface, uint32_t serial, uint32_t width, uint32_t height) {
@@ -332,7 +352,6 @@ int main() {
 
 	if (needs_redraw) {
 	    present_frame();
-	    needs_redraw = false;
 	}
 
 	wl_display_flush(display);
