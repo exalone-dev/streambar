@@ -28,6 +28,7 @@ wl_surface *surface;
 int width;
 int height;
 CpuTimes prev_cpu;
+bool needs_redraw{};
 bool is_running = true;
 constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
@@ -82,6 +83,7 @@ void ws_manager_done(void *data, struct ext_workspace_manager_v1*) {
     for (const auto& entry : workspaces) {
 	std::cerr << entry->name << " : " << entry->state << std::endl;
     }
+    needs_redraw = true;
     std::cerr << "done" << std::endl;
 }
 void ws_manager_finished(void *data, struct ext_workspace_manager_v1*) {
@@ -327,6 +329,12 @@ int main() {
 	while (wl_display_prepare_read(display) != 0) {
 	    wl_display_dispatch_pending(display);
 	}
+
+	if (needs_redraw) {
+	    present_frame();
+	    needs_redraw = false;
+	}
+
 	wl_display_flush(display);
 	int ready = poll(&pfd, 1, 1000);
 	if (ready == -1) {
@@ -340,6 +348,7 @@ int main() {
 		break;
 	    }
 	}
+
 	wl_display_dispatch_pending(display);
     }
 
