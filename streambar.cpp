@@ -263,9 +263,16 @@ struct wl_buffer *draw_frame(int width, int height) {
     draw_text(cairo, layout, clock_format(time_get()), Alignment::Center, width, height);
 
     int running_x{PADDING};
+    cairo_set_source_rgb(cairo, 0.337, 0.373, 0.537);
     for (const auto& w : workspaces) {
-	int increment = draw_text_at(cairo, layout, w->name, running_x, height);
-	running_x += increment + SPACING;
+	if (!(w->state & EXT_WORKSPACE_HANDLE_V1_STATE_HIDDEN)) {
+	    if (w->state & EXT_WORKSPACE_HANDLE_V1_STATE_ACTIVE) {
+		cairo_set_source_rgb(cairo, 0.478, 0.635, 0.969);
+	    }
+	    int increment = draw_text_at(cairo, layout, w->name, running_x, height);
+	    running_x += increment + SPACING;
+	    cairo_set_source_rgb(cairo, 0.337, 0.373, 0.537);
+	}
     }
 
     prev_cpu = current_cpu;
