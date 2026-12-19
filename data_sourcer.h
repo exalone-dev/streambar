@@ -6,13 +6,13 @@
 #include <ctime>
 
 struct CpuTimes {
-    uint64_t idle_time;
-    uint64_t busy_time;
+	uint64_t idle_time;
+	uint64_t busy_time;
 };
 
 struct MemInfo {
-    uint64_t mem_total;
-    uint64_t mem_available;
+	uint64_t mem_total;
+	uint64_t mem_available;
 };
 
 CpuTimes cpu_get();
