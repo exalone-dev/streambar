@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 #include <memory>
+#include <functional>
 #include "data_sourcer.h"
 #include "formatter.h"
 #include "wlr-layer-shell-unstable-v1-protocol.h"
@@ -34,6 +35,13 @@ constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
 constexpr int SPACING = 8;
 
+struct Module {
+	std::function<std::string()> update;
+	std::string cache;
+};
+
+std::vector<Module> modules;
+
 struct Workspace {
 	ext_workspace_handle_v1* ws_handle{nullptr};
 	std::string name{};
@@ -41,6 +49,12 @@ struct Workspace {
 };
 
 std::vector<std::unique_ptr<Workspace>> workspaces;
+
+void update_modules() {
+	for (auto& module : modules) {
+		module.cache = module.update();
+	}
+}
 
 void ws_handle_name(void *data, ext_workspace_handle_v1*, const char *name) {
 	auto* ws{static_cast<Workspace*>(data)};
@@ -256,9 +270,15 @@ struct wl_buffer *draw_frame(int width, int height) {
 
 	cairo_set_source_rgb(cairo, 0.753, 0.792, 0.961);
 
-	CpuTimes current_cpu{cpu_get()};
+	std::string data_reads{};
+	for(const auto& module : modules) {
+		if (data_reads.empty()) {
+			data_reads += module.cache;
+		} else {
+			data_reads += " | " + module.cache;
+		}
+	}
 
-	std::string data_reads{net_format(net_get()) + " | CPU: " + cpu_format(prev_cpu, current_cpu) + " | Mem: " + mem_format(mem_get()) + " | Disk: " + disk_format(disk_get())};
 	draw_text(cairo, layout, data_reads, Alignment::Right, width, height);
 	draw_text(cairo, layout, clock_format(time_get()), Alignment::Center, width, height);
 
@@ -274,8 +294,6 @@ struct wl_buffer *draw_frame(int width, int height) {
 			cairo_set_source_rgb(cairo, 0.337, 0.373, 0.537);
 		}
 	}
-
-	prev_cpu = current_cpu;
 
 	g_object_unref(layout);
 	cairo_surface_flush(cairo_surface);
@@ -342,7 +360,38 @@ int main() {
 	zwlr_layer_surface_v1_set_size(layer_surface, 0, BAR_HEIGHT);
 	zwlr_layer_surface_v1_set_exclusive_zone(layer_surface, BAR_HEIGHT);
 	
-	prev_cpu = cpu_get();
+	modules.push_back(Module {
+		.update = [prev = cpu_get()] () mutable { 
+			CpuTimes cur = cpu_get();
+			std::string result = cpu_format(prev, cur);
+			prev = cur;
+			return result;
+		},
+		.cache{},
+	});
+
+	modules.push_back(Module {
+		.update = [] { 
+			return mem_format(mem_get());
+		},
+		.cache{},
+	});
+
+	modules.push_back(Module {
+		.update = [] { 
+			return disk_format(disk_get());
+		},
+		.cache{},
+	});
+
+	modules.push_back(Module {
+		.update = [] { 
+			return net_format(net_get());
+		},
+		.cache{},
+	});
+
+	update_modules();
 
 	wl_surface_commit(surface);
 
@@ -368,6 +417,7 @@ int main() {
 			break;
 		} else if (ready == 0) { 
 			wl_display_cancel_read(display);
+			update_modules();
 			present_frame();
 		} else {
 			if (wl_display_read_events(display) == -1) {
