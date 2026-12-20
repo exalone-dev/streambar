@@ -35,11 +35,18 @@ constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
 constexpr int SPACING = 8;
 
+enum class Alignment {
+	Left,
+	Right,
+	Center,
+};
+
 struct Module {
 	std::function<std::string()> update;
 	std::string cache;
 	std::chrono::milliseconds interval;
 	std::chrono::steady_clock::time_point deadline;
+	Alignment position{Alignment::Right};
 };
 
 std::vector<Module> modules;
@@ -124,12 +131,6 @@ const ext_workspace_manager_v1_listener ws_manager_listener = {
 	.finished = ws_manager_finished,
 };
 
-enum class Alignment {
-	Left,
-	Right,
-	Center,
-};
-
 void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
 	if (strcmp(interface, "wl_compositor") == 0) {
 		compositor_ptr = (wl_compositor*)wl_registry_bind(registry, name, &wl_compositor_interface, version);
@@ -200,6 +201,15 @@ const struct wl_buffer_listener wl_buffer_listener = {
 	.release = wl_buffer_release,
 };
 
+int measure_text(PangoLayout *layout, const std::string& text) {
+	int layout_width{};
+
+	pango_layout_set_text(layout, text.c_str(), -1);
+	pango_layout_get_pixel_size(layout, &layout_width, nullptr);
+
+	return layout_width;
+}
+
 int draw_text_at(cairo_t *cairo, PangoLayout *layout, const std::string& text, int x, int height) {
 	int layout_height{};
 	int layout_width{};
@@ -233,6 +243,35 @@ void draw_text(cairo_t *cairo, PangoLayout *layout, const std::string& text, Ali
 	}
 
 	draw_text_at(cairo, layout, text, x, height);
+}
+
+int group_width(PangoLayout *layout, Alignment position, int sep_width) {
+	int total{};
+	int count{};
+	for (const auto& module : modules) {
+		if (module.position == position) {
+			total += measure_text(layout, module.cache);
+			count++;
+		}
+	}
+	if (count != 0) total += (count - 1) * sep_width;
+	return total;
+}
+
+void draw_group(cairo_t *cairo, PangoLayout *layout, Alignment position, int start, int sep_width, int height) {
+	int x = start;
+	bool first{true};
+	for (const auto& module : modules) {
+		if (module.position == position) {
+			if (!first){
+				draw_text_at(cairo, layout, " | ", x, height);
+				x += sep_width;
+			} else {
+				first = false;
+			}
+			x += draw_text_at(cairo, layout, module.cache, x, height);
+		}
+	}
 }
 
 struct wl_buffer *draw_frame(int width, int height) {
@@ -282,17 +321,16 @@ struct wl_buffer *draw_frame(int width, int height) {
 
 	cairo_set_source_rgb(cairo, 0.753, 0.792, 0.961);
 
-	std::string data_reads{};
-	for(const auto& module : modules) {
-		if (data_reads.empty()) {
-			data_reads += module.cache;
-		} else {
-			data_reads += " | " + module.cache;
-		}
-	}
+	int sep_width{measure_text(layout, " | ")};
 
-	draw_text(cairo, layout, data_reads, Alignment::Right, width, height);
-	draw_text(cairo, layout, clock_format(time_get()), Alignment::Center, width, height);
+	int right_total = group_width(layout, Alignment::Right, sep_width);
+	int center_total = group_width(layout, Alignment::Center, sep_width);
+
+	int right_start = width - PADDING - right_total;
+	int center_start = (width - center_total) / 2;
+
+	draw_group(cairo, layout, Alignment::Right, right_start, sep_width, height);
+	draw_group(cairo, layout, Alignment::Center, center_start, sep_width, height);
 
 	int running_x{PADDING};
 	cairo_set_source_rgb(cairo, 0.337, 0.373, 0.537);
@@ -306,6 +344,8 @@ struct wl_buffer *draw_frame(int width, int height) {
 			cairo_set_source_rgb(cairo, 0.337, 0.373, 0.537);
 		}
 	}
+
+	draw_group(cairo, layout, Alignment::Left, running_x, sep_width, height);
 
 	g_object_unref(layout);
 	cairo_surface_flush(cairo_surface);
@@ -373,34 +413,42 @@ int main() {
 	zwlr_layer_surface_v1_set_exclusive_zone(layer_surface, BAR_HEIGHT);
 	
 	modules.push_back(Module {
+		.update = [] { 
+			return net_format(net_get());
+		},
+		.interval{5000},
+	});
+
+	modules.push_back(Module {
 		.update = [prev = cpu_get()] () mutable { 
 			CpuTimes cur = cpu_get();
 			std::string result = cpu_format(prev, cur);
 			prev = cur;
-			return result;
+			return "CPU: " + result;
 		},
 		.interval{1000},
 	});
 
 	modules.push_back(Module {
 		.update = [] { 
-			return mem_format(mem_get());
+			return "Mem: " + mem_format(mem_get());
 		},
 		.interval{2000},
 	});
 
 	modules.push_back(Module {
 		.update = [] { 
-			return disk_format(disk_get());
+			return "Disk: " + disk_format(disk_get());
 		},
 		.interval{30000},
 	});
 
 	modules.push_back(Module {
 		.update = [] { 
-			return net_format(net_get());
+			return clock_format(time_get());
 		},
-		.interval{5000},
+		.interval{1000},
+		.position = Alignment::Center,
 	});
 
 	update_modules();
