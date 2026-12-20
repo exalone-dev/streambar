@@ -15,6 +15,7 @@
 #include <vector>
 #include <memory>
 #include <functional>
+#include <chrono>
 #include "data_sourcer.h"
 #include "formatter.h"
 #include "wlr-layer-shell-unstable-v1-protocol.h"
@@ -28,7 +29,6 @@ ext_workspace_manager_v1 *ws_manager_ptr;
 wl_surface *surface;
 int width;
 int height;
-CpuTimes prev_cpu;
 bool needs_redraw{};
 bool is_running = true;
 constexpr uint32_t BAR_HEIGHT = 30;
@@ -38,6 +38,8 @@ constexpr int SPACING = 8;
 struct Module {
 	std::function<std::string()> update;
 	std::string cache;
+	std::chrono::milliseconds interval;
+	std::chrono::steady_clock::time_point deadline;
 };
 
 std::vector<Module> modules;
@@ -51,8 +53,18 @@ struct Workspace {
 std::vector<std::unique_ptr<Workspace>> workspaces;
 
 void update_modules() {
+	const auto now = std::chrono::steady_clock::now();
 	for (auto& module : modules) {
-		module.cache = module.update();
+		if (module.deadline > now) continue;
+		std::string new_value = module.update();
+		if (new_value != module.cache) {
+			needs_redraw = true;
+			module.cache = std::move(new_value);
+		}
+		module.deadline += module.interval;
+		if (module.deadline <= now) {
+			module.deadline = now + module.interval;
+		}	
 	}
 }
 
@@ -367,28 +379,28 @@ int main() {
 			prev = cur;
 			return result;
 		},
-		.cache{},
+		.interval{1000},
 	});
 
 	modules.push_back(Module {
 		.update = [] { 
 			return mem_format(mem_get());
 		},
-		.cache{},
+		.interval{2000},
 	});
 
 	modules.push_back(Module {
 		.update = [] { 
 			return disk_format(disk_get());
 		},
-		.cache{},
+		.interval{30000},
 	});
 
 	modules.push_back(Module {
 		.update = [] { 
 			return net_format(net_get());
 		},
-		.cache{},
+		.interval{5000},
 	});
 
 	update_modules();
@@ -402,6 +414,8 @@ int main() {
 	pollfd pfd{ .fd = wl_fd, .events = POLLIN, .revents = 0 };
 
 	while(is_running) {
+		update_modules();
+
 		while (wl_display_prepare_read(display) != 0) {
 			wl_display_dispatch_pending(display);
 		}
@@ -410,15 +424,21 @@ int main() {
 			present_frame();
 		}
 
+		std::chrono::steady_clock::time_point earliest{std::chrono::steady_clock::time_point::max()};
+		for (const auto& module : modules) {
+			if (module.deadline < earliest) earliest = module.deadline;
+		}
+
+		auto until_next = std::chrono::ceil<std::chrono::milliseconds>(earliest - std::chrono::steady_clock::now());
+		int timeout_ms = static_cast<int>(std::max<long long>(until_next.count(), 0));
+
 		wl_display_flush(display);
-		int ready = poll(&pfd, 1, 1000);
+		int ready = poll(&pfd, 1, timeout_ms);
 		if (ready == -1) {
 			wl_display_cancel_read(display);
 			break;
 		} else if (ready == 0) { 
 			wl_display_cancel_read(display);
-			update_modules();
-			present_frame();
 		} else {
 			if (wl_display_read_events(display) == -1) {
 				break;
