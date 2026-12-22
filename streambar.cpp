@@ -36,6 +36,10 @@ int width;
 int height;
 bool needs_redraw{};
 bool is_running = true;
+constexpr uint32_t COMPOSITOR_VERSION{4}; // wl_surface.damage_buffer
+constexpr uint32_t LAYER_SHELL_VERSION{1};
+constexpr uint32_t SHM_VERSION{1};
+constexpr uint32_t WORKSPACE_VERSION{1};
 constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
 constexpr int SPACING = 8;
@@ -135,16 +139,16 @@ const ext_workspace_manager_v1_listener ws_manager_listener = {
 
 void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
 	if (strcmp(interface, "wl_compositor") == 0) {
-		compositor_ptr = (wl_compositor*)wl_registry_bind(registry, name, &wl_compositor_interface, version);
+		compositor_ptr = (wl_compositor*)wl_registry_bind(registry, name, &wl_compositor_interface, std::min(version, COMPOSITOR_VERSION));
 	}
 	if (strcmp(interface, "zwlr_layer_shell_v1") == 0) {
-		layer_shell_ptr = (zwlr_layer_shell_v1*)wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, version);
+		layer_shell_ptr = (zwlr_layer_shell_v1*)wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, std::min(version, LAYER_SHELL_VERSION));
 	}
 	if (strcmp(interface, "wl_shm") == 0) {
-		shm_ptr = (wl_shm*)wl_registry_bind(registry, name, &wl_shm_interface, version);
+		shm_ptr = (wl_shm*)wl_registry_bind(registry, name, &wl_shm_interface, std::min(version, SHM_VERSION));
 	}
 	if (strcmp(interface, "ext_workspace_manager_v1") == 0) {
-		ws_manager_ptr = (ext_workspace_manager_v1*)wl_registry_bind(registry, name, &ext_workspace_manager_v1_interface, version);
+		ws_manager_ptr = (ext_workspace_manager_v1*)wl_registry_bind(registry, name, &ext_workspace_manager_v1_interface, std::min(version, WORKSPACE_VERSION));
 		ext_workspace_manager_v1_add_listener(ws_manager_ptr, &ws_manager_listener, NULL);
 	}
 }
