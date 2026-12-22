@@ -270,11 +270,13 @@ void draw_group(cairo_t *cairo, PangoLayout *layout, Alignment position, int sta
 	for (const auto& module : modules) {
 		if (module.position == position) {
 			if (!first){
+				set_color(cairo, DIM);
 				draw_text_at(cairo, layout, " | ", x, height);
 				x += sep_width;
 			} else {
 				first = false;
 			}
+			set_color(cairo, FOREGROUND);
 			x += draw_text_at(cairo, layout, module.cache, x, height);
 		}
 	}
@@ -325,8 +327,6 @@ struct wl_buffer *draw_frame(int width, int height) {
 	pango_layout_set_font_description(layout, font_description);
 	pango_font_description_free(font_description);
 
-	set_color(cairo, FOREGROUND);
-
 	int sep_width{measure_text(layout, " | ")};
 
 	int right_total = group_width(layout, Alignment::Right, sep_width);
@@ -351,7 +351,6 @@ struct wl_buffer *draw_frame(int width, int height) {
 		}
 	}
 
-	set_color(cairo, FOREGROUND);
 	draw_group(cairo, layout, Alignment::Left, running_x, sep_width, height);
 
 	g_object_unref(layout);
