@@ -1,4 +1,4 @@
-#include <iostream>
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <random>
@@ -104,24 +104,17 @@ const ext_workspace_handle_v1_listener ws_handle_listener = {
 };
 
 void ws_manager_workspace_group(void *data, struct ext_workspace_manager_v1*, struct ext_workspace_group_handle_v1*) {
-	std::cerr << "workspace group created" << std::endl;
 }
 void ws_manager_workspace(void *data, struct ext_workspace_manager_v1*, struct ext_workspace_handle_v1* handle) {
 	auto ws{std::make_unique<Workspace>()};
 	ws->ws_handle = handle;
 	ext_workspace_handle_v1_add_listener(handle, &ws_handle_listener, ws.get());
 	workspaces.push_back(std::move(ws));
-	std::cerr << "workspace created" << std::endl;
 }
 void ws_manager_done(void *data, struct ext_workspace_manager_v1*) {
-	for (const auto& entry : workspaces) {
-		std::cerr << entry->name << " : " << entry->state << std::endl;
-	}
 	needs_redraw = true;
-	std::cerr << "done" << std::endl;
 }
 void ws_manager_finished(void *data, struct ext_workspace_manager_v1*) {
-	std::cerr << "finished" << std::endl;
 }
 
 const ext_workspace_manager_v1_listener ws_manager_listener = {
@@ -344,7 +337,7 @@ struct wl_buffer *draw_frame(int width, int height) {
 			cairo_set_source_rgb(cairo, 0.337, 0.373, 0.537);
 		}
 	}
-
+	
 	draw_group(cairo, layout, Alignment::Left, running_x, sep_width, height);
 
 	g_object_unref(layout);
