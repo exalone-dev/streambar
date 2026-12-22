@@ -21,6 +21,11 @@
 #include "wlr-layer-shell-unstable-v1-protocol.h"
 #include "ext-workspace-v1-protocol.h"
 
+struct Color {
+	double red{};
+	double green{};
+	double blue{};
+};
 
 zwlr_layer_shell_v1 *layer_shell_ptr;
 wl_compositor *compositor_ptr;
@@ -34,6 +39,10 @@ bool is_running = true;
 constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
 constexpr int SPACING = 8;
+constexpr Color BACKGROUND { 0.102, 0.106, 0.149 };
+constexpr Color FOREGROUND { 0.753, 0.792, 0.961 };
+constexpr Color DIM { 0.337, 0.373, 0.537 };
+constexpr Color ACTIVE { 0.478, 0.635, 0.969 };
 
 enum class Alignment {
 	Left,
@@ -194,6 +203,10 @@ const struct wl_buffer_listener wl_buffer_listener = {
 	.release = wl_buffer_release,
 };
 
+void set_color(cairo_t *cairo, Color color) {
+	cairo_set_source_rgb(cairo, color.red, color.green, color.blue);
+}
+
 int measure_text(PangoLayout *layout, const std::string& text) {
 	int layout_width{};
 
@@ -304,7 +317,7 @@ struct wl_buffer *draw_frame(int width, int height) {
 		return NULL;
 	}
 
-	cairo_set_source_rgb(cairo, 0.102, 0.106, 0.149);
+	set_color(cairo, BACKGROUND);
 	cairo_paint(cairo);
 
 	auto layout = pango_cairo_create_layout(cairo);
@@ -312,7 +325,7 @@ struct wl_buffer *draw_frame(int width, int height) {
 	pango_layout_set_font_description(layout, font_description);
 	pango_font_description_free(font_description);
 
-	cairo_set_source_rgb(cairo, 0.753, 0.792, 0.961);
+	set_color(cairo, FOREGROUND);
 
 	int sep_width{measure_text(layout, " | ")};
 
@@ -326,18 +339,19 @@ struct wl_buffer *draw_frame(int width, int height) {
 	draw_group(cairo, layout, Alignment::Center, center_start, sep_width, height);
 
 	int running_x{PADDING};
-	cairo_set_source_rgb(cairo, 0.337, 0.373, 0.537);
+	set_color(cairo, DIM);
 	for (const auto& w : workspaces) {
 		if (!(w->state & EXT_WORKSPACE_HANDLE_V1_STATE_HIDDEN)) {
 			if (w->state & EXT_WORKSPACE_HANDLE_V1_STATE_ACTIVE) {
-				cairo_set_source_rgb(cairo, 0.478, 0.635, 0.969);
+				set_color(cairo, ACTIVE);
 			}
 			int increment = draw_text_at(cairo, layout, w->name, running_x, height);
 			running_x += increment + SPACING;
-			cairo_set_source_rgb(cairo, 0.337, 0.373, 0.537);
+			set_color(cairo, DIM);
 		}
 	}
-	
+
+	set_color(cairo, FOREGROUND);
 	draw_group(cairo, layout, Alignment::Left, running_x, sep_width, height);
 
 	g_object_unref(layout);
