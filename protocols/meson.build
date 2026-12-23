@@ -15,6 +15,8 @@ wl_scanner_header = generator(
 wl_xmls = [
   wl_protocol_dir + '/stable/xdg-shell/xdg-shell.xml',
   wl_protocol_dir + '/staging/ext-workspace/ext-workspace-v1.xml',
+  wl_protocol_dir + '/staging/fractional-scale/fractional-scale-v1.xml',
+  wl_protocol_dir + '/stable/viewporter/viewporter.xml',
 ]
 
 raw_layer_shell_header = wl_scanner_header.process('wlr-layer-shell-unstable-v1.xml')

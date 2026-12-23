@@ -20,6 +20,8 @@
 #include "formatter.h"
 #include "wlr-layer-shell-unstable-v1-protocol.h"
 #include "ext-workspace-v1-protocol.h"
+#include "fractional-scale-v1-protocol.h"
+#include "viewporter-protocol.h"
 
 struct Color {
 	double red{};
@@ -31,6 +33,8 @@ zwlr_layer_shell_v1 *layer_shell_ptr;
 wl_compositor *compositor_ptr;
 wl_shm *shm_ptr;
 ext_workspace_manager_v1 *ws_manager_ptr;
+wp_fractional_scale_manager_v1 *fractional_scale_manager_ptr;
+wp_viewporter *wp_viewporter_ptr;
 wl_surface *surface;
 int width;
 int height;
@@ -40,6 +44,8 @@ constexpr uint32_t COMPOSITOR_VERSION{4}; // wl_surface.damage_buffer
 constexpr uint32_t LAYER_SHELL_VERSION{1};
 constexpr uint32_t SHM_VERSION{1};
 constexpr uint32_t WORKSPACE_VERSION{1};
+constexpr uint32_t FRACTIONAL_SCALE_VERSION{1};
+constexpr uint32_t VIEWPORTER_VERSION{1};
 constexpr uint32_t BAR_HEIGHT = 30;
 constexpr int PADDING = 10;
 constexpr int SPACING = 8;
@@ -150,6 +156,12 @@ void global(void *data, struct wl_registry *registry, uint32_t name, const char 
 	if (strcmp(interface, "ext_workspace_manager_v1") == 0) {
 		ws_manager_ptr = (ext_workspace_manager_v1*)wl_registry_bind(registry, name, &ext_workspace_manager_v1_interface, std::min(version, WORKSPACE_VERSION));
 		ext_workspace_manager_v1_add_listener(ws_manager_ptr, &ws_manager_listener, NULL);
+	}
+	if (strcmp(interface, "wp_fractional_scale_manager_v1") == 0) {
+		fractional_scale_manager_ptr = (wp_fractional_scale_manager_v1*)wl_registry_bind(registry, name, &wp_fractional_scale_manager_v1_interface, std::min(version, FRACTIONAL_SCALE_VERSION));
+	}
+	if (strcmp(interface, "wp_viewporter") == 0) {
+		wp_viewporter_ptr = (wp_viewporter*)wl_registry_bind(registry, name, &wp_viewporter_interface, std::min(version, VIEWPORTER_VERSION));
 	}
 }
 

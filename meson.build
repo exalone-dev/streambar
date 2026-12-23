@@ -1,4 +1,4 @@
-project('streambar', ['cpp', 'c'], default_options: ['cpp_std=c++20'])
+project('streambar', ['cpp', 'c'], version: '0.1.0', default_options: ['cpp_std=c++20'])
 wayland_client = dependency('wayland-client')
 cairo = dependency('cairo')
 pangocairo = dependency('pangocairo')
