@@ -36,10 +36,13 @@ ext_workspace_manager_v1 *ws_manager_ptr;
 wp_fractional_scale_manager_v1 *fractional_scale_manager_ptr;
 wp_viewporter *wp_viewporter_ptr;
 wl_surface *surface;
+wp_fractional_scale_v1 *fractional_scale;
+wp_viewport *viewport;
 int width;
 int height;
 bool needs_redraw{};
 bool is_running = true;
+uint32_t scale{120};
 constexpr uint32_t COMPOSITOR_VERSION{4}; // wl_surface.damage_buffer
 constexpr uint32_t LAYER_SHELL_VERSION{1};
 constexpr uint32_t SHM_VERSION{1};
@@ -141,6 +144,16 @@ const ext_workspace_manager_v1_listener ws_manager_listener = {
 	.workspace = ws_manager_workspace,
 	.done = ws_manager_done,
 	.finished = ws_manager_finished,
+};
+
+void fractional_scale_preferred(void*, wp_fractional_scale_v1*, uint32_t scale) {
+	if (::scale == scale) return;
+	::scale = scale;
+	needs_redraw = true;
+}
+
+const wp_fractional_scale_v1_listener fractional_scale_listener = {
+	.preferred_scale = fractional_scale_preferred,
 };
 
 void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
@@ -422,6 +435,13 @@ int main() {
 	if (!shm_ptr) return 1;
 
 	surface = wl_compositor_create_surface(compositor_ptr);
+
+	if (fractional_scale_manager_ptr && wp_viewporter_ptr) {
+		fractional_scale = wp_fractional_scale_manager_v1_get_fractional_scale(fractional_scale_manager_ptr, surface);
+		viewport = wp_viewporter_get_viewport(wp_viewporter_ptr, surface);
+
+		wp_fractional_scale_v1_add_listener(fractional_scale, &fractional_scale_listener, nullptr);
+	}
 	
 	auto layer_surface = zwlr_layer_shell_v1_get_layer_surface(layer_shell_ptr, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "streambar");
 
@@ -518,6 +538,8 @@ int main() {
 		wl_display_dispatch_pending(display);
 	}
 
+	if (viewport) wp_viewport_destroy(viewport);
+	if (fractional_scale) wp_fractional_scale_v1_destroy(fractional_scale);
 	zwlr_layer_surface_v1_destroy(layer_surface);
 	wl_surface_destroy(surface);
 	wl_display_disconnect(display);
