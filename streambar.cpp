@@ -16,6 +16,7 @@
 #include <memory>
 #include <functional>
 #include <chrono>
+#include <cmath>
 #include "data_sourcer.h"
 #include "formatter.h"
 #include "wlr-layer-shell-unstable-v1-protocol.h"
@@ -311,10 +312,10 @@ void draw_group(cairo_t *cairo, PangoLayout *layout, Alignment position, int sta
 	}
 }
 
-struct wl_buffer *draw_frame(int width, int height) {
-	int stride = cairo_format_stride_for_width(CAIRO_FORMAT_RGB24, width);
+struct wl_buffer *draw_frame(int scaled_width, int scaled_height, int width, int height) {
+	int stride = cairo_format_stride_for_width(CAIRO_FORMAT_RGB24, scaled_width);
 	if (stride == -1) return NULL;
-	int size { stride * height };
+	int size { stride * scaled_height };
 	
 	int fd = allocate_shm(size);
 	if (fd == -1) return NULL;
@@ -330,24 +331,25 @@ struct wl_buffer *draw_frame(int width, int height) {
 		
 	auto pool = wl_shm_create_pool(shm_ptr, fd, size);
 	auto buffer = wl_shm_pool_create_buffer(pool, 0, 
-			width, height, stride, WL_SHM_FORMAT_XRGB8888);
+			scaled_width, scaled_height, stride, WL_SHM_FORMAT_XRGB8888);
 	wl_shm_pool_destroy(pool);
 	close(fd);
 
 	// start of cairo logic
-	auto cairo_surface = cairo_image_surface_create_for_data(data, CAIRO_FORMAT_RGB24, width, height, stride);
+	auto cairo_surface = cairo_image_surface_create_for_data(data, CAIRO_FORMAT_RGB24, scaled_width, scaled_height, stride);
 	auto status_surface = cairo_surface_status(cairo_surface);
 	if (status_surface != CAIRO_STATUS_SUCCESS) {
 		// handle logic later
 		return NULL;
 	}
+	cairo_surface_set_device_scale(cairo_surface, scale /120.0, scale /120.0);
 	auto cairo = cairo_create(cairo_surface);
 	auto status_cairo = cairo_status(cairo);
 	if (status_cairo != CAIRO_STATUS_SUCCESS) {
 		// handle logic later
 		return NULL;
 	}
-
+	
 	set_color(cairo, BACKGROUND);
 	cairo_paint(cairo);
 
@@ -395,10 +397,14 @@ struct wl_buffer *draw_frame(int width, int height) {
 void present_frame() {
 	if (width == 0 || height == 0) return;
 
-	auto buffer = draw_frame(width, height);
+	int scaled_width = static_cast<int>(std::lround((width * scale) / 120.0));
+	int scaled_height = static_cast<int>(std::lround((height * scale) / 120.0));
+
+	auto buffer = draw_frame(scaled_width, scaled_height, width, height);
 	if (!buffer) return;
 	wl_surface_attach(surface, buffer, 0, 0);
-	wl_surface_damage_buffer(surface, 0, 0, width, height);
+	wl_surface_damage_buffer(surface, 0, 0, scaled_width, scaled_height);
+	if (viewport) wp_viewport_set_destination(viewport, width, height);
 	wl_surface_commit(surface);
 
 	needs_redraw = false;
