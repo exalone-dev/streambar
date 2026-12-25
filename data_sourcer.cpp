@@ -60,9 +60,9 @@ uint64_t disk_get() {
 	struct statvfs stat;
 	statvfs("/", &stat);
 
-	uint64_t total_bytes = (uint64_t)stat.f_frsize * stat.f_blocks;
+	// uint64_t total_bytes = (uint64_t)stat.f_frsize * stat.f_blocks;
 	uint64_t free_bytes = (uint64_t)stat.f_frsize * stat.f_bfree;
-	return total_bytes - free_bytes; 
+	return free_bytes; 
 }
 
 bool net_get() {
