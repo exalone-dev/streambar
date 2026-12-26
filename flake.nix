@@ -24,6 +24,11 @@
 	    packages.${system}.default = pkgs.stdenv.mkDerivation {
 		pname = "streambar";
 		version = "0.1.0";
+		meta = {
+			description = "Wayland status bar";
+			license = pkgs.lib.licenses.gpl3Plus;
+			platforms = [ "x86_64-linux" ];
+		};
 		src = self;
 		nativeBuildInputs = with pkgs; [
 		    meson
