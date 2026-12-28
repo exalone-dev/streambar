@@ -61,8 +61,8 @@ uint64_t disk_get() {
 	statvfs("/", &stat);
 
 	// uint64_t total_bytes = (uint64_t)stat.f_frsize * stat.f_blocks;
-	uint64_t free_bytes = (uint64_t)stat.f_frsize * stat.f_bfree;
-	return free_bytes; 
+	uint64_t available_bytes = (uint64_t)stat.f_frsize * stat.f_bavail;
+	return available_bytes; 
 }
 
 bool net_get() {
