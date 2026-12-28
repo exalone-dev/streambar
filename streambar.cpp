@@ -24,6 +24,7 @@
 #include "ext-workspace-v1-protocol.h"
 #include "fractional-scale-v1-protocol.h"
 #include "viewporter-protocol.h"
+#include "owners.h"
 
 struct Color {
 	double red{};
@@ -331,68 +332,63 @@ struct wl_buffer *draw_frame(int scaled_width, int scaled_height, int width, int
 	auto data = static_cast<unsigned char*>(data_raw);
 		
 	auto pool = wl_shm_create_pool(shm_ptr, fd, size);
-	auto buffer = wl_shm_pool_create_buffer(pool, 0, 
-			scaled_width, scaled_height, stride, WL_SHM_FORMAT_XRGB8888);
+	BufferPtr buffer(wl_shm_pool_create_buffer(pool, 0, 
+			scaled_width, scaled_height, stride, WL_SHM_FORMAT_XRGB8888));
 	wl_shm_pool_destroy(pool);
 	close(fd);
 
 	// start of cairo logic
-	auto cairo_surface = cairo_image_surface_create_for_data(data, CAIRO_FORMAT_RGB24, scaled_width, scaled_height, stride);
-	auto status_surface = cairo_surface_status(cairo_surface);
+	CairoSurfacePtr cairo_surface(cairo_image_surface_create_for_data(data, CAIRO_FORMAT_RGB24, scaled_width, scaled_height, stride));
+	auto status_surface = cairo_surface_status(cairo_surface.get());
 	if (status_surface != CAIRO_STATUS_SUCCESS) {
 		// handle logic later
 		return NULL;
 	}
-	cairo_surface_set_device_scale(cairo_surface, scale /120.0, scale /120.0);
-	auto cairo = cairo_create(cairo_surface);
-	auto status_cairo = cairo_status(cairo);
+	cairo_surface_set_device_scale(cairo_surface.get(), scale /120.0, scale /120.0);
+	CairoPtr cairo(cairo_create(cairo_surface.get()));
+	auto status_cairo = cairo_status(cairo.get());
 	if (status_cairo != CAIRO_STATUS_SUCCESS) {
 		// handle logic later
 		return NULL;
 	}
 	
-	set_color(cairo, BACKGROUND);
-	cairo_paint(cairo);
+	set_color(cairo.get(), BACKGROUND);
+	cairo_paint(cairo.get());
 
-	auto layout = pango_cairo_create_layout(cairo);
-	auto font_description = pango_font_description_from_string("JetBrainsMono Nerd Font Bold 16px");
-	pango_layout_set_font_description(layout, font_description);
-	pango_font_description_free(font_description);
+	LayoutPtr layout(pango_cairo_create_layout(cairo.get()));
+	FontDescriptionPtr font_description(pango_font_description_from_string("JetBrainsMono Nerd Font Bold 16px"));
+	pango_layout_set_font_description(layout.get(), font_description.get());
 
-	int sep_width{measure_text(layout, " | ")};
+	int sep_width{measure_text(layout.get(), " | ")};
 
-	int right_total = group_width(layout, Alignment::Right, sep_width);
-	int center_total = group_width(layout, Alignment::Center, sep_width);
+	int right_total = group_width(layout.get(), Alignment::Right, sep_width);
+	int center_total = group_width(layout.get(), Alignment::Center, sep_width);
 
 	int right_start = width - PADDING - right_total;
 	int center_start = (width - center_total) / 2;
 
-	draw_group(cairo, layout, Alignment::Right, right_start, sep_width, height);
-	draw_group(cairo, layout, Alignment::Center, center_start, sep_width, height);
+	draw_group(cairo.get(), layout.get(), Alignment::Right, right_start, sep_width, height);
+	draw_group(cairo.get(), layout.get(), Alignment::Center, center_start, sep_width, height);
 
 	int running_x{PADDING};
-	set_color(cairo, DIM);
+	set_color(cairo.get(), DIM);
 	for (const auto& w : workspaces) {
 		if (!(w->state & EXT_WORKSPACE_HANDLE_V1_STATE_HIDDEN)) {
 			if (w->state & EXT_WORKSPACE_HANDLE_V1_STATE_ACTIVE) {
-				set_color(cairo, ACTIVE);
+				set_color(cairo.get(), ACTIVE);
 			}
-			int increment = draw_text_at(cairo, layout, w->name, running_x, height);
+			int increment = draw_text_at(cairo.get(), layout.get(), w->name, running_x, height);
 			running_x += increment + SPACING;
-			set_color(cairo, DIM);
+			set_color(cairo.get(), DIM);
 		}
 	}
 
-	draw_group(cairo, layout, Alignment::Left, running_x, sep_width, height);
+	draw_group(cairo.get(), layout.get(), Alignment::Left, running_x, sep_width, height);
 
-	g_object_unref(layout);
-	cairo_surface_flush(cairo_surface);
-	cairo_destroy(cairo);
-	cairo_surface_destroy(cairo_surface);
-
+	cairo_surface_flush(cairo_surface.get());
 	munmap(data_raw, size);
-	wl_buffer_add_listener(buffer, &wl_buffer_listener, NULL);
-	return buffer;
+	wl_buffer_add_listener(buffer.get(), &wl_buffer_listener, NULL);
+	return buffer.release();
 }
 
 void present_frame() {
