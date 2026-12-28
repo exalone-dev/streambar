@@ -17,6 +17,7 @@
 #include <functional>
 #include <chrono>
 #include <cmath>
+#include <iostream>
 #include "data_sourcer.h"
 #include "formatter.h"
 #include "wlr-layer-shell-unstable-v1-protocol.h"
@@ -425,7 +426,10 @@ void layer_surface_closed(void *data, zwlr_layer_surface_v1 *layer_surface) {
 int main() {
 
 	auto display = wl_display_connect(NULL);
-	if (!display) return 1;
+	if (!display) {
+		std::cerr << "streambar: wayland display connection failed" << std::endl;
+		return 1;
+	}
 
 	auto registry = wl_display_get_registry(display);
 
@@ -436,9 +440,18 @@ int main() {
 
 	wl_display_roundtrip(display);
 	
-	if (!compositor_ptr) return 1;
-	if (!layer_shell_ptr) return 1;
-	if (!shm_ptr) return 1;
+	if (!compositor_ptr) {
+		std::cerr << "streambar: compositor doesn't support wl_compositor" << std::endl;
+		return 1;
+	}
+	if (!layer_shell_ptr) {
+		std::cerr << "streambar: compositor doesn't support wlr-layer-shell" << std::endl;
+		return 1;
+	}
+	if (!shm_ptr) {
+		std::cerr << "streambar: compositor doesn't support wl_shm" << std::endl;
+		return 1;
+	}
 
 	surface = wl_compositor_create_surface(compositor_ptr);
 
