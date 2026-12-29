@@ -198,7 +198,7 @@ std::string randname() {
 	return name;
 }
 
-int create_shm() {
+Fd create_shm() {
 	int retries = 100;
 	do {
 		std::string file_name = randname();
@@ -206,23 +206,22 @@ int create_shm() {
 		int fd = shm_open(file_name.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600);
 		if (fd >= 0) {
 			shm_unlink(file_name.c_str());
-			return fd;
+			return Fd{fd};
 		}
 	} while (retries > 0 && errno == EEXIST);
-	return -1;
+	return {};
 }		
 
-int allocate_shm(size_t size) {
-	int fd = create_shm();
-	if (fd < 0) return -1;
+Fd allocate_shm(size_t size) {
+	Fd fd = create_shm();
+	if (!fd) return {};
 
 	int ret;
 	do {
-		ret = ftruncate(fd, size);
+		ret = ftruncate(fd.get(), size);
 	} while (ret < 0 && errno == EINTR);
 	if (ret < 0) {
-		close(fd);
-		return -1;
+		return {};
 	}
 	return fd;
 }
@@ -319,23 +318,21 @@ struct wl_buffer *draw_frame(int scaled_width, int scaled_height, int width, int
 	if (stride == -1) return NULL;
 	int size { stride * scaled_height };
 	
-	int fd = allocate_shm(size);
-	if (fd == -1) return NULL;
+	Fd fd = allocate_shm(size);
+	if (!fd) return NULL;
 
-	void *data_raw = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	void *data_raw = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd.get(), 0);
 
 	if (data_raw == MAP_FAILED) {
-		close(fd);
 		return NULL;
 	}
 
 	auto data = static_cast<unsigned char*>(data_raw);
 		
-	auto pool = wl_shm_create_pool(shm_ptr, fd, size);
+	auto pool = wl_shm_create_pool(shm_ptr, fd.get(), size);
 	BufferPtr buffer(wl_shm_pool_create_buffer(pool, 0, 
 			scaled_width, scaled_height, stride, WL_SHM_FORMAT_XRGB8888));
 	wl_shm_pool_destroy(pool);
-	close(fd);
 
 	// start of cairo logic
 	CairoSurfacePtr cairo_surface(cairo_image_surface_create_for_data(data, CAIRO_FORMAT_RGB24, scaled_width, scaled_height, stride));
