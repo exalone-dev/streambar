@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <utility>
+#include <sys/mman.h>
 #include <cairo.h>
 #include <pango/pangocairo.h>
 #include <wayland-client.h>
@@ -44,6 +45,44 @@ class Fd {
 
 		explicit operator bool() const noexcept {
 			return (fd_ >= 0);
+		}
+};
+
+class Mmap {
+	private: 
+		void *addr_{MAP_FAILED};
+		std::size_t size_{0};
+	public:
+		Mmap() = default;
+
+		explicit Mmap(void * addr, std::size_t size) : addr_{addr}, size_{size} {}
+
+		~Mmap() {
+			if (addr_ != MAP_FAILED) munmap(addr_, size_);
+		}
+
+		Mmap(const Mmap&) = delete;
+		Mmap& operator=(const Mmap&) = delete;
+
+		Mmap(Mmap&& other) noexcept : addr_{std::exchange(other.addr_, MAP_FAILED)}, size_{std::exchange(other.size_, 0)} {}
+		Mmap& operator=(Mmap&& other) noexcept {
+			if (this == &other) return *this;
+			if (addr_ != MAP_FAILED) munmap(addr_, size_);
+			addr_ = std::exchange(other.addr_, MAP_FAILED);
+			size_ = std::exchange(other.size_, 0);
+			return *this;
+		}
+
+		void* get_addr() const noexcept {
+			return addr_;
+		}
+
+		std::size_t get_size() const noexcept {
+			return size_;
+		}
+
+		explicit operator bool() const noexcept {
+			return (addr_ != MAP_FAILED);
 		}
 };
 

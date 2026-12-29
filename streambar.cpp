@@ -321,13 +321,13 @@ struct wl_buffer *draw_frame(int scaled_width, int scaled_height, int width, int
 	Fd fd = allocate_shm(size);
 	if (!fd) return NULL;
 
-	void *data_raw = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd.get(), 0);
+	Mmap memmap(mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd.get(), 0), size);
 
-	if (data_raw == MAP_FAILED) {
+	if (!memmap) {
 		return NULL;
 	}
 
-	auto data = static_cast<unsigned char*>(data_raw);
+	auto data = static_cast<unsigned char*>(memmap.get_addr());
 		
 	auto pool = wl_shm_create_pool(shm_ptr, fd.get(), size);
 	BufferPtr buffer(wl_shm_pool_create_buffer(pool, 0, 
@@ -383,7 +383,6 @@ struct wl_buffer *draw_frame(int scaled_width, int scaled_height, int width, int
 	draw_group(cairo.get(), layout.get(), Alignment::Left, running_x, sep_width, height);
 
 	cairo_surface_flush(cairo_surface.get());
-	munmap(data_raw, size);
 	wl_buffer_add_listener(buffer.get(), &wl_buffer_listener, NULL);
 	return buffer.release();
 }
