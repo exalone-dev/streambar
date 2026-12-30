@@ -33,15 +33,16 @@ struct Color {
 };
 
 struct State {
-	zwlr_layer_shell_v1 *layer_shell{};
-	wl_compositor *compositor{};
-	wl_shm *shm{};
+	WlCompositorPtr compositor{};
+	ZwlrLayerShellPtr layer_shell{};
+	WlShmPtr shm{};
 	ext_workspace_manager_v1 *ws_manager{};
-	wp_fractional_scale_manager_v1 *fractional_scale_manager{};
-	wp_viewporter *viewporter{};
-	wl_surface *surface{};
-	wp_fractional_scale_v1 *fractional_scale{};
-	wp_viewport *viewport{};
+	WpFractionalScaleManagerPtr fractional_scale_manager{};
+	WpViewporterPtr viewporter{};
+	WlSurfacePtr surface{};
+	ZwlrLayerSurfacePtr layer_surface{};
+	WpFractionalScalePtr fractional_scale{};
+	WpViewportPtr viewport{};
 	int width{};
 	int height{};
 	bool needs_redraw{};
@@ -167,23 +168,23 @@ const wp_fractional_scale_v1_listener fractional_scale_listener = {
 void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
 	State *state = static_cast<State*>(data);
 	if (strcmp(interface, "wl_compositor") == 0) {
-		state->compositor = (wl_compositor*)wl_registry_bind(registry, name, &wl_compositor_interface, std::min(version, COMPOSITOR_VERSION));
+		state->compositor.reset((wl_compositor*)wl_registry_bind(registry, name, &wl_compositor_interface, std::min(version, COMPOSITOR_VERSION)));
 	}
 	if (strcmp(interface, "zwlr_layer_shell_v1") == 0) {
-		state->layer_shell = (zwlr_layer_shell_v1*)wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, std::min(version, LAYER_SHELL_VERSION));
+		state->layer_shell.reset((zwlr_layer_shell_v1*)wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, std::min(version, LAYER_SHELL_VERSION)));
 	}
 	if (strcmp(interface, "wl_shm") == 0) {
-		state->shm = (wl_shm*)wl_registry_bind(registry, name, &wl_shm_interface, std::min(version, SHM_VERSION));
+		state->shm.reset((wl_shm*)wl_registry_bind(registry, name, &wl_shm_interface, std::min(version, SHM_VERSION)));
 	}
 	if (strcmp(interface, "ext_workspace_manager_v1") == 0) {
 		state->ws_manager = (ext_workspace_manager_v1*)wl_registry_bind(registry, name, &ext_workspace_manager_v1_interface, std::min(version, WORKSPACE_VERSION));
 		ext_workspace_manager_v1_add_listener(state->ws_manager, &ws_manager_listener, state);
 	}
 	if (strcmp(interface, "wp_fractional_scale_manager_v1") == 0) {
-		state->fractional_scale_manager = (wp_fractional_scale_manager_v1*)wl_registry_bind(registry, name, &wp_fractional_scale_manager_v1_interface, std::min(version, FRACTIONAL_SCALE_VERSION));
+		state->fractional_scale_manager.reset((wp_fractional_scale_manager_v1*)wl_registry_bind(registry, name, &wp_fractional_scale_manager_v1_interface, std::min(version, FRACTIONAL_SCALE_VERSION)));
 	}
 	if (strcmp(interface, "wp_viewporter") == 0) {
-		state->viewporter = (wp_viewporter*)wl_registry_bind(registry, name, &wp_viewporter_interface, std::min(version, VIEWPORTER_VERSION));
+		state->viewporter.reset((wp_viewporter*)wl_registry_bind(registry, name, &wp_viewporter_interface, std::min(version, VIEWPORTER_VERSION)));
 	}
 }
 
@@ -335,7 +336,7 @@ struct wl_buffer *draw_frame(const State& state, int scaled_width, int scaled_he
 
 	auto data = static_cast<unsigned char*>(memmap.get_addr());
 		
-	auto pool = wl_shm_create_pool(state.shm, fd.get(), size);
+	auto pool = wl_shm_create_pool(state.shm.get(), fd.get(), size);
 	WlBufferPtr buffer(wl_shm_pool_create_buffer(pool, 0, 
 			scaled_width, scaled_height, stride, WL_SHM_FORMAT_XRGB8888));
 	wl_shm_pool_destroy(pool);
@@ -401,10 +402,10 @@ void present_frame(State& state) {
 
 	auto buffer = draw_frame(state, scaled_width, scaled_height, state.width, state.height);
 	if (!buffer) return;
-	wl_surface_attach(state.surface, buffer, 0, 0);
-	wl_surface_damage_buffer(state.surface, 0, 0, scaled_width, scaled_height);
-	if (state.viewport) wp_viewport_set_destination(state.viewport, state.width, state.height);
-	wl_surface_commit(state.surface);
+	wl_surface_attach(state.surface.get(), buffer, 0, 0);
+	wl_surface_damage_buffer(state.surface.get(), 0, 0, scaled_width, scaled_height);
+	if (state.viewport) wp_viewport_set_destination(state.viewport.get(), state.width, state.height);
+	wl_surface_commit(state.surface.get());
 
 	state.needs_redraw = false;
 }
@@ -425,22 +426,22 @@ void layer_surface_closed(void *data, zwlr_layer_surface_v1 *layer_surface) {
 
 int main() {
 
-	auto display = wl_display_connect(NULL);
+	WlDisplayPtr display(wl_display_connect(NULL));
 	if (!display) {
 		std::cerr << "streambar: wayland display connection failed" << std::endl;
 		return 1;
 	}
 
-	auto registry = wl_display_get_registry(display);
+	WlRegistryPtr registry(wl_display_get_registry(display.get()));
 
 	State state{};
 
 	wl_registry_listener listener;
 	listener.global = global;
 	listener.global_remove = global_remove;
-	wl_registry_add_listener(registry, &listener, &state);
+	wl_registry_add_listener(registry.get(), &listener, &state);
 
-	wl_display_roundtrip(display);
+	wl_display_roundtrip(display.get());
 	
 	if (!state.compositor) {
 		std::cerr << "streambar: compositor doesn't support wl_compositor" << std::endl;
@@ -455,25 +456,25 @@ int main() {
 		return 1;
 	}
 
-	state.surface = wl_compositor_create_surface(state.compositor);
+	state.surface.reset(wl_compositor_create_surface(state.compositor.get()));
 
 	if (state.fractional_scale_manager && state.viewporter) {
-		state.fractional_scale = wp_fractional_scale_manager_v1_get_fractional_scale(state.fractional_scale_manager, state.surface);
-		state.viewport = wp_viewporter_get_viewport(state.viewporter, state.surface);
+		state.fractional_scale.reset(wp_fractional_scale_manager_v1_get_fractional_scale(state.fractional_scale_manager.get(), state.surface.get()));
+		state.viewport.reset(wp_viewporter_get_viewport(state.viewporter.get(), state.surface.get()));
 
-		wp_fractional_scale_v1_add_listener(state.fractional_scale, &fractional_scale_listener, &state);
+		wp_fractional_scale_v1_add_listener(state.fractional_scale.get(), &fractional_scale_listener, &state);
 	}
 	
-	auto layer_surface = zwlr_layer_shell_v1_get_layer_surface(state.layer_shell, state.surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "streambar");
+	state.layer_surface.reset(zwlr_layer_shell_v1_get_layer_surface(state.layer_shell.get(), state.surface.get(), NULL, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "streambar"));
 
 	zwlr_layer_surface_v1_listener layer_surface_listener;
 	layer_surface_listener.configure = layer_surface_configure;
 	layer_surface_listener.closed = layer_surface_closed;
-	zwlr_layer_surface_v1_add_listener(layer_surface, &layer_surface_listener, &state);
+	zwlr_layer_surface_v1_add_listener(state.layer_surface.get(), &layer_surface_listener, &state);
 
-	zwlr_layer_surface_v1_set_anchor(layer_surface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
-	zwlr_layer_surface_v1_set_size(layer_surface, 0, BAR_HEIGHT);
-	zwlr_layer_surface_v1_set_exclusive_zone(layer_surface, BAR_HEIGHT);
+	zwlr_layer_surface_v1_set_anchor(state.layer_surface.get(), ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
+	zwlr_layer_surface_v1_set_size(state.layer_surface.get(), 0, BAR_HEIGHT);
+	zwlr_layer_surface_v1_set_exclusive_zone(state.layer_surface.get(), BAR_HEIGHT);
 	
 	modules.push_back(Module {
 		.update = [] { 
@@ -516,19 +517,19 @@ int main() {
 
 	update_modules(state);
 
-	wl_surface_commit(state.surface);
+	wl_surface_commit(state.surface.get());
 
-	wl_display_roundtrip(display);
+	wl_display_roundtrip(display.get());
 
-	auto wl_fd = wl_display_get_fd(display);
+	auto wl_fd = wl_display_get_fd(display.get());
 
 	pollfd pfd{ .fd = wl_fd, .events = POLLIN, .revents = 0 };
 
 	while(state.is_running) {
 		update_modules(state);
 
-		while (wl_display_prepare_read(display) != 0) {
-			wl_display_dispatch_pending(display);
+		while (wl_display_prepare_read(display.get()) != 0) {
+			wl_display_dispatch_pending(display.get());
 		}
 
 		if (state.needs_redraw) {
@@ -543,27 +544,21 @@ int main() {
 		auto until_next = std::chrono::ceil<std::chrono::milliseconds>(earliest - std::chrono::steady_clock::now());
 		int timeout_ms = static_cast<int>(std::max<long long>(until_next.count(), 0));
 
-		wl_display_flush(display);
+		wl_display_flush(display.get());
 		int ready = poll(&pfd, 1, timeout_ms);
 		if (ready == -1) {
-			wl_display_cancel_read(display);
+			wl_display_cancel_read(display.get());
 			break;
 		} else if (ready == 0) { 
-			wl_display_cancel_read(display);
+			wl_display_cancel_read(display.get());
 		} else {
-			if (wl_display_read_events(display) == -1) {
+			if (wl_display_read_events(display.get()) == -1) {
 				break;
 			}
 		}
 
-		wl_display_dispatch_pending(display);
+		wl_display_dispatch_pending(display.get());
 	}
-
-	if (state.viewport) wp_viewport_destroy(state.viewport);
-	if (state.fractional_scale) wp_fractional_scale_v1_destroy(state.fractional_scale);
-	zwlr_layer_surface_v1_destroy(layer_surface);
-	wl_surface_destroy(state.surface);
-	wl_display_disconnect(display);
 
 	return 0;
 }

@@ -103,8 +103,10 @@ class Mmap {
 
 using CairoSurfacePtr = std::unique_ptr<cairo_surface_t, FnDeleter<cairo_surface_destroy>>;
 using CairoPtr = std::unique_ptr<cairo_t, FnDeleter<cairo_destroy>>;
+
 using PangoLayoutPtr = std::unique_ptr<PangoLayout, FnDeleter<g_object_unref>>;
 using PangoFontDescriptionPtr = std::unique_ptr<PangoFontDescription, FnDeleter<pango_font_description_free>>;
+
 using WlBufferPtr = std::unique_ptr<wl_buffer, FnDeleter<wl_buffer_destroy>>;
 using WlDisplayPtr = std::unique_ptr<wl_display, FnDeleter<wl_display_disconnect>>;
 using WlRegistryPtr = std::unique_ptr<wl_registry, FnDeleter<wl_registry_destroy>>;
