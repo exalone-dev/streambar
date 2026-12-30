@@ -336,7 +336,7 @@ struct wl_buffer *draw_frame(const State& state, int scaled_width, int scaled_he
 	auto data = static_cast<unsigned char*>(memmap.get_addr());
 		
 	auto pool = wl_shm_create_pool(state.shm, fd.get(), size);
-	BufferPtr buffer(wl_shm_pool_create_buffer(pool, 0, 
+	WlBufferPtr buffer(wl_shm_pool_create_buffer(pool, 0, 
 			scaled_width, scaled_height, stride, WL_SHM_FORMAT_XRGB8888));
 	wl_shm_pool_destroy(pool);
 
@@ -358,8 +358,8 @@ struct wl_buffer *draw_frame(const State& state, int scaled_width, int scaled_he
 	set_color(cairo.get(), BACKGROUND);
 	cairo_paint(cairo.get());
 
-	LayoutPtr layout(pango_cairo_create_layout(cairo.get()));
-	FontDescriptionPtr font_description(pango_font_description_from_string("JetBrainsMono Nerd Font Bold 16px"));
+	PangoLayoutPtr layout(pango_cairo_create_layout(cairo.get()));
+	PangoFontDescriptionPtr font_description(pango_font_description_from_string("JetBrainsMono Nerd Font Bold 16px"));
 	pango_layout_set_font_description(layout.get(), font_description.get());
 
 	int sep_width{measure_text(layout.get(), " | ")};
